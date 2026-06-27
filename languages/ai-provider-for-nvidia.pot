@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: AI Provider for NVIDIA 1.0.0\n"
-"Report-Msgid-Bugs-To: https://dbplugins.online\n"
+"Report-Msgid-Bugs-To: https://aiacfpro.online\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"

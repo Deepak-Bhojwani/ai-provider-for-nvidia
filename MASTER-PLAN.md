@@ -6,7 +6,7 @@
 > https://build.nvidia.com) work across many hosted models.
 >
 > Author: Deepak Bhojwani — https://deepakbhojwani.online
-> Plugin site: https://dbplugins.online
+> Plugin site: https://aiacfpro.online
 
 ---
 
@@ -56,7 +56,7 @@ directory structure from the OpenAI plugin almost 1:1.
 | Bootstrap file       | `ai-provider-for-nvidia.php` (match the slug for wp.org)     |
 | Author               | Deepak Bhojwani                                              |
 | Author URI           | `https://deepakbhojwani.online`                             |
-| Plugin URI           | `https://dbplugins.online`                                  |
+| Plugin URI           | `https://aiacfpro.online`                                  |
 | License              | GPL-2.0-or-later                                             |
 | Requires at least    | 6.9                                                          |
 | Tested up to         | 7.0                                                         |
@@ -207,7 +207,7 @@ the author from Contributors.)
 ### 3.8 `README.md` + `LICENSE`
 Copy the Anthropic `README.md`, swap names, env var `NVIDIA_API_KEY`, provider
 `'nvidia'`, models line (Llama / Nemotron / Mistral / DeepSeek / Qwen), and link
-`https://dbplugins.online`. `LICENSE` copied verbatim.
+`https://aiacfpro.online`. `LICENSE` copied verbatim.
 
 ---
 
@@ -229,7 +229,7 @@ Copy the Anthropic `README.md`, swap names, env var `NVIDIA_API_KEY`, provider
    tool/function call, and a vision-model image input.
 5. Lint to WP standards (PHPCS `WordPress` ruleset + `declare(strict_types=1)`,
    PHP 7.4 compat, PHPStan type annotations like the references).
-6. Package & submit to wp.org (SVN), and list the same zip on dbplugins.online.
+6. Package & submit to wp.org (SVN), and list the same zip on aiacfpro.online.
 
 ## 6. Verification checklist
 - Activates with no SDK present → silently no-ops (the `class_exists` guard).
@@ -330,7 +330,7 @@ but the highlighted ones are easy to miss:
 - [ ] **Does something / declares dependency clearly**: a provider plugin alone "does nothing" until the AI Client + a key exist. Disclose the dependency prominently in `readme.txt` *and* add the admin notice in §15 so reviewers see intended behavior. **[REVIEW RISK]**
 - [ ] **No PHP notices/warnings/deprecations** on activate or run (test with `WP_DEBUG=true`).
 - [ ] **Sanitize/escape**: no form input is handled here, but the provider *description* and any echoed string must use `esc_html__()`. API responses are never echoed to the page by this plugin (the consuming app renders them), but never trust/`eval` them.
-- [ ] **No tracking, analytics, or external assets** loaded from your servers. The plugin must not call `dbplugins.online` at runtime.
+- [ ] **No tracking, analytics, or external assets** loaded from your servers. The plugin must not call `aiacfpro.online` at runtime.
 - [ ] **readme.txt validates** at https://wordpress.org/plugins/developers/readme-validator/.
 - [ ] **Run the official "Plugin Check (PCP)" plugin** and resolve all errors/warnings (§17). This is now the de-facto pre-review gate.
 
@@ -487,7 +487,7 @@ zip** (mirrors how `security-headers-csp-hsts/.wordpress-org/` stages them local
 5. `svn cp trunk tags/1.0.0`, commit trunk + tag + assets.
 6. Tag the same commit on GitHub (the official plugins reference PR numbers in the
    changelog — keep that convention if you mirror to GitHub).
-7. List the identical zip on dbplugins.online (the plugin must be byte-identical to
+7. List the identical zip on aiacfpro.online (the plugin must be byte-identical to
    the wp.org copy — no premium-only code injected into the free wp.org build).
 
 ## 21. Updated risk register

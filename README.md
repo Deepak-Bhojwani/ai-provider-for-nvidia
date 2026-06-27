@@ -88,7 +88,7 @@ putenv('NVIDIA_API_KEY=nvapi-your-api-key');
 
 NVIDIA is a trademark of NVIDIA Corporation. This plugin is an independent integration and is not affiliated with, endorsed by, or sponsored by NVIDIA Corporation.
 
-Learn more at [dbplugins.online](https://dbplugins.online).
+Learn more at [aiacfpro.online](https://aiacfpro.online).
 
 ## License
 

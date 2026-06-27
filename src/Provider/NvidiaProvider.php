@@ -79,10 +79,10 @@ class NvidiaProvider extends AbstractApiProvider
             // For WordPress, we should translate the description.
             if (function_exists('__')) {
                 // phpcs:ignore Generic.Files.LineLength.TooLong
-                $providerMetadataArgs[] = __('Text and image generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more).', 'ai-provider-for-nvidia');
+                $providerMetadataArgs[] = __('Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, Qwen) and image generation with FLUX models.', 'ai-provider-for-nvidia');
             } else {
                 // phpcs:ignore Generic.Files.LineLength.TooLong -- Description literal, kept in sync with the translated string above.
-                $providerMetadataArgs[] = 'Text and image generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more).';
+                $providerMetadataArgs[] = 'Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, Qwen) and image generation with FLUX models.';
             }
         }
         // Provider logoPath support was added in 1.3.0.

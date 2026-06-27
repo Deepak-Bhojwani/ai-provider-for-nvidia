@@ -6,6 +6,7 @@ namespace WordPress\NvidiaAiProvider\Tests;
 
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use WordPress\AiClient\Common\Exception\RuntimeException;
 use WordPress\AiClient\Providers\DTO\ProviderMetadata;
 use WordPress\AiClient\Providers\Enums\ProviderTypeEnum;
 use WordPress\AiClient\Providers\Models\DTO\ModelMetadata;
@@ -41,11 +42,24 @@ final class NvidiaProviderTest extends TestCase
     public function testImageCapabilityCreatesImageModel(): void
     {
         $meta = new ModelMetadata(
-            'google/diffusiongemma-26b-a4b-it',
-            'google/diffusiongemma-26b-a4b-it',
+            'black-forest-labs/flux.1-dev',
+            'black-forest-labs/flux.1-dev',
             [CapabilityEnum::imageGeneration()],
             []
         );
         $this->assertInstanceOf(NvidiaImageGenerationModel::class, $this->createModel($meta));
+    }
+
+    public function testUnsupportedCapabilityThrows(): void
+    {
+        // A capability the provider does not implement (e.g. embeddings) must throw.
+        $meta = new ModelMetadata(
+            'some/embedding-model',
+            'some/embedding-model',
+            [CapabilityEnum::embeddingGeneration()],
+            []
+        );
+        $this->expectException(RuntimeException::class);
+        $this->createModel($meta);
     }
 }

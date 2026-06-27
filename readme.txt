@@ -8,25 +8,25 @@ Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI Provider for NVIDIA NIM for the PHP AI Client SDK. Free API keys unlock Llama, Nemotron, Mistral, DeepSeek and more.
+AI Provider for NVIDIA NIM for the PHP AI Client SDK. Free API keys unlock Llama, Nemotron, Mistral, Qwen and FLUX image models.
 
 == Description ==
 
 This plugin adds NVIDIA NIM (NVIDIA Inference Microservices) as a provider for the PHP AI Client SDK. It enables WordPress sites and plugins built on the AI Client to use NVIDIA-hosted models for text and image generation.
 
-NVIDIA NIM offers free API credits on signup, and a single API key works across 100+ hosted models including Llama, Nemotron, Mistral, DeepSeek, Qwen, and more.
+NVIDIA NIM offers free API credits on signup, and a single API key works across dozens of hosted chat models (Llama, Nemotron, Mistral, Qwen, GPT-OSS, and more) as well as FLUX image generation models.
 
 **Features:**
 
-* Text generation with NVIDIA-hosted chat models (Llama, Nemotron, Mistral, DeepSeek, Qwen, and more)
-* Image generation with NVIDIA-hosted models
+* Text generation with NVIDIA-hosted chat models (Llama, Nemotron, Mistral, Qwen, GPT-OSS, and more)
+* Image generation with NVIDIA-hosted FLUX models (FLUX.1 [dev], FLUX.1 [schnell], FLUX.2 Klein)
 * Multimodal image input on vision-capable models
 * JSON / structured output support
 * Function calling (tool) support
 * Reasoning ("thinking") model support
 * Automatic provider registration with the PHP AI Client
 
-Available models are dynamically discovered from the NVIDIA NIM API and classified by capability; non-generative models (embeddings, reranking, safety, speech, etc.) are filtered out.
+The provider exposes a curated set of NVIDIA NIM models that are verified to be available for inference. The NVIDIA model catalog lists many models that are not actually provisioned for a given account; surfacing only verified models ensures every model you can choose actually works.
 
 **Requirements:**
 
@@ -56,7 +56,11 @@ No. This plugin requires the PHP AI Client. It provides the NVIDIA-specific impl
 
 = Which models are supported? =
 
-Any NVIDIA NIM chat model. The list is fetched dynamically from the NVIDIA API; embedding, reranking, image, and audio models are filtered out as they are not text generation models.
+A curated set of NVIDIA NIM chat models (Llama, Nemotron, Mistral, Qwen, GPT-OSS, Gemma, and more), including vision-capable models that also accept image input, plus NVIDIA-hosted FLUX image generation models. The provider verifies each listed chat model against NVIDIA's live catalog so unavailable models are not shown.
+
+= Does this plugin generate images? =
+
+Yes. It supports NVIDIA-hosted FLUX image generation models (FLUX.1 [dev], FLUX.1 [schnell], and FLUX.2 Klein) through NVIDIA's GenAI endpoint. Vision-capable chat models can additionally accept images as input.
 
 = Is this plugin affiliated with NVIDIA? =
 
@@ -64,12 +68,14 @@ No. NVIDIA is a trademark of NVIDIA Corporation. This plugin is an independent i
 
 == External services ==
 
-This plugin connects to the NVIDIA NIM API to provide AI text generation. It is required for the plugin's core functionality and only runs when you (or a plugin using the PHP AI Client) trigger an AI request.
+This plugin connects to the NVIDIA NIM API to provide AI text and image generation. It is required for the plugin's core functionality and only runs when you (or a plugin using the PHP AI Client) trigger an AI request.
 
-- What it does: sends your prompt text, model selection, and generation parameters to NVIDIA's inference API and receives the generated text or images.
+- What it does: sends your prompt text, model selection, and generation parameters to NVIDIA's inference API and receives the generated text or image.
 - When: only when an AI request is made via the PHP AI Client using the `nvidia` provider. No data is sent on page load or in the background.
-- Data sent: the prompt/messages you provide, the chosen model ID, and your NVIDIA API key (as an Authorization header) for authentication.
-- Service: NVIDIA NIM — endpoint `integrate.api.nvidia.com`
+- Data sent: the prompt/messages you provide, the chosen model ID, generation parameters, and your NVIDIA API key (as an Authorization header) for authentication.
+- Services: NVIDIA NIM, which uses two endpoints:
+  - `integrate.api.nvidia.com` — text generation (chat models) and model discovery.
+  - `ai.api.nvidia.com` — image generation (FLUX models).
   - Terms of Service: https://www.nvidia.com/en-us/about-nvidia/terms-of-service/
   - Privacy Policy: https://www.nvidia.com/en-us/about-nvidia/privacy-policy/
 
@@ -81,6 +87,6 @@ NVIDIA is a trademark of NVIDIA Corporation. This plugin is an independent integ
 
 * Initial release.
 * Text generation with NVIDIA NIM chat models via the OpenAI-compatible Chat Completions API.
-* Image generation with NVIDIA NIM models via the OpenAI-compatible Images API.
-* Dynamic model discovery with capability classification (non-generative models filtered out).
+* Image generation with NVIDIA-hosted FLUX models via the NVIDIA GenAI API.
+* Curated, verified model list — only models that are actually provisioned for inference are surfaced (the NVIDIA catalog also lists many models that are not callable per account).
 * Image input on vision models, JSON output, function calling, and reasoning support.

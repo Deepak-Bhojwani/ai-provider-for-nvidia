@@ -65,13 +65,16 @@ echo $result->toText();
 
 ## Supported Models
 
-Available models are dynamically discovered from the NVIDIA NIM API and classified by capability:
+The provider exposes a curated set of NVIDIA NIM models that are verified to be available for inference:
 
-- **Text generation** — chat models (Llama, Nemotron, Mistral, DeepSeek, Qwen, and more), with image input on vision-capable models.
-- **Image generation** — NVIDIA-hosted image models exposed via the OpenAI-compatible Images API.
-- Non-generative models (embeddings, reranking, safety/guard, speech, etc.) are filtered out.
+- **Text generation** — chat models (Llama, Nemotron, Mistral, Qwen, GPT-OSS, Gemma, and more), with image input on vision-capable models. The curated list is intersected with NVIDIA's live `/v1/models` catalog at runtime, so models NVIDIA removes disappear automatically.
+- **Image generation** — NVIDIA-hosted FLUX models (FLUX.1 [dev], FLUX.1 [schnell], FLUX.2 Klein), served via NVIDIA's GenAI endpoint.
 
-See the [NVIDIA model catalog](https://build.nvidia.com/models) for the full list.
+> **Note on text models:** NVIDIA's `/v1/models` endpoint returns the entire public catalog regardless of API key, but only a subset is actually provisioned for inference on any given account (the rest return `404`). The curated allowlist guarantees every chat model you select is callable.
+>
+> **Note on image models:** Image generation uses NVIDIA's separate GenAI endpoint (`ai.api.nvidia.com/v1/genai`), which is not OpenAI-compatible. Only the FLUX models that are callable on a free NVIDIA key are exposed; other catalog image models (e.g. Stable Diffusion, Qwen-Image) are Partner-Endpoint only and not available on free keys.
+
+See the [NVIDIA model catalog](https://build.nvidia.com/models) for the full published list.
 
 ## Configuration
 

@@ -21,14 +21,24 @@ use WordPress\NvidiaAiProvider\Provider\NvidiaProvider;
 /**
  * Class for the NVIDIA NIM model metadata directory.
  *
- * Models are discovered dynamically from the NVIDIA NIM `/models` endpoint. Because the API does not
- * report capabilities, each model is classified by its ID:
+ * The NVIDIA NIM `/models` endpoint returns the full public model catalog (every model NVIDIA has
+ * ever published), regardless of the API key. Only a subset of those models is actually provisioned
+ * for inference on a given account; the rest return `404 "Function not found for account"` when
+ * called. The endpoint also reports no capability information.
  *
- * - Non-chat models (embeddings, reranking, retrieval, safety/guard, reward, parsing, detection,
- *   speech, and other non-generative microservices) are removed.
- * - Image generation models are exposed with the image generation capability.
- * - Vision-capable chat models additionally accept image input.
- * - All remaining models are treated as text generation (chat) models.
+ * To guarantee that every model surfaced to WordPress is actually callable, this directory exposes a
+ * curated allowlist of models that have been verified against the NVIDIA NIM `chat/completions`
+ * endpoint. The live catalog response is still requested (which doubles as the provider availability
+ * / API-key check), and the allowlist is intersected with it, so a model that NVIDIA removes from the
+ * catalog automatically disappears here too.
+ *
+ * Each allowlisted model is classified as a plain text (chat) model, a vision-capable chat model that
+ * additionally accepts image input, or an image generation model.
+ *
+ * Image generation (the FLUX family) is served by NVIDIA's separate GenAI endpoint
+ * (`ai.api.nvidia.com/v1/genai`) rather than the OpenAI-compatible `integrate.api.nvidia.com`
+ * endpoint, and those models do not appear in the `/v1/models` catalog. They are therefore surfaced
+ * unconditionally rather than intersected with the catalog.
  *
  * @since 1.0.0
  *
@@ -38,6 +48,83 @@ use WordPress\NvidiaAiProvider\Provider\NvidiaProvider;
  */
 class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadataDirectory
 {
+    /**
+     * Curated allowlist of NVIDIA NIM models that are verified callable for generation.
+     *
+     * Keys are model IDs, values are the model kind: `'text'` for chat models, `'vision'` for chat
+     * models that additionally accept image input, or `'image'` for image generation models. The order
+     * here is the order in which models are presented to users, with broadly useful, reliable models
+     * first (the first entry is what the WordPress AI plugin auto-selects when no specific model is
+     * requested).
+     *
+     * Models that NVIDIA exposes in the catalog but does not reliably provision for inference (they
+     * return 404, or cold-start far beyond the WordPress HTTP timeout) are intentionally excluded.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private const AVAILABLE_MODELS = [
+        // Meta Llama — fast, reliable, broadly available general-purpose models.
+        'meta/llama-3.3-70b-instruct' => 'text',
+        'meta/llama-3.1-8b-instruct' => 'text',
+        'meta/llama-3.1-70b-instruct' => 'text',
+        'meta/llama-3.2-3b-instruct' => 'text',
+        'meta/llama-3.2-1b-instruct' => 'text',
+        'meta/llama-4-maverick-17b-128e-instruct' => 'text',
+        // NVIDIA Nemotron — NVIDIA's own model family.
+        'nvidia/nemotron-3-super-120b-a12b' => 'text',
+        'nvidia/nemotron-3-nano-30b-a3b' => 'text',
+        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning' => 'text',
+        'nvidia/nemotron-3-ultra-550b-a55b' => 'text',
+        'nvidia/nvidia-nemotron-nano-9b-v2' => 'text',
+        'nvidia/nemotron-mini-4b-instruct' => 'text',
+        'nvidia/llama-3.3-nemotron-super-49b-v1.5' => 'text',
+        'nvidia/llama-3.3-nemotron-super-49b-v1' => 'text',
+        'nvidia/ising-calibration-1-35b-a3b' => 'text',
+        'nvidia/riva-translate-4b-instruct-v1.1' => 'text',
+        // Mistral.
+        'mistralai/mistral-large-3-675b-instruct-2512' => 'text',
+        'mistralai/mistral-medium-3.5-128b' => 'text',
+        'mistralai/mistral-small-4-119b-2603' => 'text',
+        'mistralai/mistral-nemotron' => 'text',
+        'mistralai/ministral-14b-instruct-2512' => 'text',
+        'mistralai/mixtral-8x7b-instruct-v0.1' => 'text',
+        // OpenAI open-weight models hosted on NVIDIA NIM.
+        'openai/gpt-oss-120b' => 'text',
+        'openai/gpt-oss-20b' => 'text',
+        // Qwen.
+        'qwen/qwen3.5-122b-a10b' => 'text',
+        'qwen/qwen3-next-80b-a3b-instruct' => 'text',
+        // Microsoft Phi.
+        'microsoft/phi-4-mini-instruct' => 'text',
+        // Google Gemma.
+        'google/gemma-3n-e2b-it' => 'text',
+        'google/gemma-2-2b-it' => 'text',
+        // Other verified general-purpose models.
+        'moonshotai/kimi-k2.6' => 'text',
+        'minimaxai/minimax-m3' => 'text',
+        'minimaxai/minimax-m2.7' => 'text',
+        'stepfun-ai/step-3.7-flash' => 'text',
+        'stepfun-ai/step-3.5-flash' => 'text',
+        'z-ai/glm-5.1' => 'text',
+        'abacusai/dracarys-llama-3.1-70b-instruct' => 'text',
+        'bytedance/seed-oss-36b-instruct' => 'text',
+        'stockmark/stockmark-2-100b-instruct' => 'text',
+        'sarvamai/sarvam-m' => 'text',
+        'upstage/solar-10.7b-instruct' => 'text',
+        // Vision-capable chat models (accept image input in addition to text).
+        'meta/llama-3.2-90b-vision-instruct' => 'vision',
+        'meta/llama-3.2-11b-vision-instruct' => 'vision',
+        'nvidia/nemotron-nano-12b-v2-vl' => 'vision',
+        'nvidia/llama-3.1-nemotron-nano-vl-8b-v1' => 'vision',
+        'microsoft/phi-4-multimodal-instruct' => 'vision',
+        // Image generation (FLUX) — served by the NVIDIA GenAI endpoint, not in the /v1/models catalog.
+        'black-forest-labs/flux.1-dev' => 'image',
+        'black-forest-labs/flux.1-schnell' => 'image',
+        'black-forest-labs/flux.2-klein-4b' => 'image',
+    ];
+
     /**
      * {@inheritDoc}
      *
@@ -69,7 +156,7 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
         /*
          * The NVIDIA NIM API does not return model capabilities, so they are hardcoded here.
          * Chat models support text generation and chat history; vision-capable models additionally
-         * accept image input; image generation models output images.
+         * accept image input.
          */
         $chatCapabilities = [
             CapabilityEnum::textGeneration(),
@@ -104,15 +191,15 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
             ]
         );
 
+        // Image generation (FLUX) capabilities and options.
         $imageCapabilities = [
             CapabilityEnum::imageGeneration(),
         ];
         $imageOptions = [
-            new SupportedOption(OptionEnum::inputModalities(), [[ModalityEnum::text()]]),
-            new SupportedOption(OptionEnum::outputModalities(), [[ModalityEnum::image()]]),
             new SupportedOption(OptionEnum::candidateCount()),
-            new SupportedOption(OptionEnum::outputMimeType(), ['image/png', 'image/jpeg']),
-            new SupportedOption(OptionEnum::outputFileType(), [FileTypeEnum::inline(), FileTypeEnum::remote()]),
+            // The NVIDIA GenAI image endpoint returns inline JPEG image data.
+            new SupportedOption(OptionEnum::outputMimeType(), ['image/jpeg']),
+            new SupportedOption(OptionEnum::outputFileType(), [FileTypeEnum::inline()]),
             new SupportedOption(OptionEnum::outputMediaOrientation(), [
                 MediaOrientationEnum::square(),
                 MediaOrientationEnum::landscape(),
@@ -120,183 +207,43 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
             ]),
             new SupportedOption(OptionEnum::outputMediaAspectRatio(), ['1:1', '3:2', '2:3']),
             new SupportedOption(OptionEnum::customOptions()),
+            new SupportedOption(OptionEnum::inputModalities(), [[ModalityEnum::text()]]),
+            new SupportedOption(OptionEnum::outputModalities(), [[ModalityEnum::image()]]),
         ];
 
-        $modelsData = (array) $responseData['data'];
+        // Collect the set of model IDs that NVIDIA currently reports in its catalog.
+        $catalogIds = [];
+        foreach ((array) $responseData['data'] as $modelData) {
+            if (isset($modelData['id']) && is_string($modelData['id'])) {
+                $catalogIds[$modelData['id']] = true;
+            }
+        }
 
+        /*
+         * Surface allowlisted models in the curated order. Text and vision (chat) models are only
+         * included if they are still present in the live catalog, which guarantees they are verified
+         * callable and stays in sync with NVIDIA removing models. Image generation models live on a
+         * separate endpoint and are not in this catalog, so they are surfaced unconditionally.
+         */
         $models = [];
-        foreach ($modelsData as $modelData) {
-            if (!isset($modelData['id']) || !is_string($modelData['id'])) {
-                continue;
-            }
-            $modelId = $modelData['id'];
-
-            // Remove models that are not chat/text or image generation (embeddings, rerankers,
-            // safety guards, reward models, parsers, detectors, speech, etc.).
-            if (self::isNonChatModel($modelId)) {
+        foreach (self::AVAILABLE_MODELS as $modelId => $kind) {
+            if ('image' === $kind) {
+                $models[] = new ModelMetadata($modelId, $modelId, $imageCapabilities, $imageOptions);
                 continue;
             }
 
-            if (self::isImageGenerationModel($modelId)) {
-                $modelCaps = $imageCapabilities;
-                $modelOptions = $imageOptions;
-            } elseif (self::isVisionModel($modelId)) {
-                $modelCaps = $chatCapabilities;
-                $modelOptions = $visionOptions;
-            } else {
-                $modelCaps = $chatCapabilities;
-                $modelOptions = $textOptions;
+            if (!isset($catalogIds[$modelId])) {
+                continue;
             }
 
             $models[] = new ModelMetadata(
                 $modelId,
                 $modelId, // The NVIDIA NIM API does not return a display name.
-                $modelCaps,
-                $modelOptions
+                $chatCapabilities,
+                'vision' === $kind ? $visionOptions : $textOptions
             );
         }
 
-        usort($models, [$this, 'modelSortCallback']);
-
         return $models;
-    }
-
-    /**
-     * Checks whether a NVIDIA NIM model is NOT a text/chat or image generation model.
-     *
-     * The NVIDIA NIM catalog exposes many non-generative microservices (embeddings, reranking,
-     * retrieval, safety/guard, reward, parsing, detection, OCR, speech, etc.) which the PHP AI
-     * Client cannot use for text or image generation. Those are removed.
-     *
-     * @since 1.0.0
-     *
-     * @param string $modelId The model ID.
-     * @return bool True if the model is not usable for chat or image generation.
-     */
-    private static function isNonChatModel(string $modelId): bool
-    {
-        return (bool) preg_match(
-            '#('
-            // Embeddings / reranking / retrieval.
-            . 'embed|embedding|embedqa|bge|arctic|rerank|retriev|nemoretriever|'
-            // Safety / guard / moderation / reward / classification.
-            . 'guard|safety|topic-control|moderation|reward|gliner|'
-            // Parsing / detection / OCR / vision-utility (non-chat).
-            . 'parse|detector|ocr|ocdrnet|paddleocr|nvclip|nv-clip|dinov|segment|'
-            // Speech / audio.
-            . 'parakeet|canary|whisper|fastpitch|hifigan|'
-            // Biology / scientific (non-chat microservices).
-            . 'protein|molmim|esmfold|diffdock|fingerprint'
-            . ')#i',
-            $modelId
-        );
-    }
-
-    /**
-     * Checks whether a NVIDIA NIM model is an image generation model.
-     *
-     * @since 1.0.0
-     *
-     * @param string $modelId The model ID.
-     * @return bool True if the model generates images from text.
-     */
-    private static function isImageGenerationModel(string $modelId): bool
-    {
-        return (bool) preg_match(
-            '#(diffusion|stable-diffusion|sdxl|sd3|sd-3|flux|consistory|qwen-image|kandinsky|playground-v)#i',
-            $modelId
-        );
-    }
-
-    /**
-     * Checks whether a NVIDIA NIM chat model supports image input (vision).
-     *
-     * @since 1.0.0
-     *
-     * @param string $modelId The model ID.
-     * @return bool True if the model accepts image input.
-     */
-    private static function isVisionModel(string $modelId): bool
-    {
-        return (bool) preg_match(
-            '#(vision|multimodal|llava|fuyu|deplot|kosmos|cosmos-reason|neva|vila|pixtral|vlm|-vl-|-vl$)#i',
-            $modelId
-        );
-    }
-
-    /**
-     * Callback function for sorting models by ID, to be used with `usort()`.
-     *
-     * This method expresses preferences for certain models or model families within the provider by putting them
-     * earlier in the sorted list. The objective is not to be opinionated about which models are better, but to ensure
-     * that more commonly used, more recent, or flagship models are presented first to users.
-     *
-     * @since 1.0.0
-     *
-     * @param ModelMetadata $a First model.
-     * @param ModelMetadata $b Second model.
-     * @return int Comparison result.
-     */
-    protected function modelSortCallback(ModelMetadata $a, ModelMetadata $b): int
-    {
-        $aId = $a->getId();
-        $bId = $b->getId();
-
-        // Prefer certain vendor namespaces, in order.
-        $aRank = self::vendorRank($aId);
-        $bRank = self::vendorRank($bId);
-        if ($aRank !== $bRank) {
-            return $aRank <=> $bRank;
-        }
-
-        // Within the same vendor rank, prefer instruct-tuned models.
-        $aInstruct = str_contains($aId, 'instruct');
-        $bInstruct = str_contains($bId, 'instruct');
-        if ($aInstruct && !$bInstruct) {
-            return -1;
-        }
-        if ($bInstruct && !$aInstruct) {
-            return 1;
-        }
-
-        // Fallback: Sort alphabetically.
-        return strcmp($aId, $bId);
-    }
-
-    /**
-     * Returns a sort rank for a model ID based on its vendor namespace.
-     *
-     * Lower numbers sort earlier. NVIDIA's own models are preferred first,
-     * followed by other popular open model families.
-     *
-     * @since 1.0.0
-     *
-     * @param string $modelId The model ID.
-     * @return int The vendor rank (lower sorts earlier).
-     */
-    private static function vendorRank(string $modelId): int
-    {
-        if (str_starts_with($modelId, 'nvidia/')) {
-            return 0;
-        }
-        if (str_starts_with($modelId, 'meta/')) {
-            return 1;
-        }
-        if (str_starts_with($modelId, 'mistralai/')) {
-            return 2;
-        }
-        if (str_starts_with($modelId, 'deepseek-ai/')) {
-            return 3;
-        }
-        if (str_starts_with($modelId, 'qwen/')) {
-            return 4;
-        }
-        if (str_starts_with($modelId, 'google/')) {
-            return 5;
-        }
-        if (str_starts_with($modelId, 'microsoft/')) {
-            return 6;
-        }
-        return 7;
     }
 }

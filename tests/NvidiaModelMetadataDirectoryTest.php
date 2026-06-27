@@ -18,7 +18,7 @@ use WordPress\NvidiaAiProvider\Metadata\NvidiaModelMetadataDirectory;
 final class NvidiaModelMetadataDirectoryTest extends TestCase
 {
     /**
-     * Parses a list of model IDs through the directory and returns the resulting ModelMetadata list.
+     * Parses a list of catalog model IDs through the directory and returns the resulting list.
      *
      * @param list<string> $ids
      * @return list<ModelMetadata>
@@ -37,17 +37,24 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     }
 
     /**
-     * Classifies a single model ID into 'image', 'vision', 'text', or 'excluded'.
+     * Classifies a single catalog model ID into 'image', 'vision', 'text', or 'excluded'.
+     *
+     * Image generation models are surfaced unconditionally (they are not in the catalog), so the
+     * specific model must be looked up by ID rather than relying on the count.
      */
     private function classify(string $id): string
     {
-        $models = $this->parseIds([$id]);
-        if (count($models) === 0) {
+        $model = null;
+        foreach ($this->parseIds([$id]) as $candidate) {
+            if ($candidate->getId() === $id) {
+                $model = $candidate;
+                break;
+            }
+        }
+        if ($model === null) {
             return 'excluded';
         }
-        $model = $models[0];
-        $caps = $model->getSupportedCapabilities();
-        foreach ($caps as $cap) {
+        foreach ($model->getSupportedCapabilities() as $cap) {
             if ($cap->isImageGeneration()) {
                 return 'image';
             }
@@ -64,101 +71,25 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     }
 
     /**
-     * Real NVIDIA NIM models that must be removed (non-chat: embeddings, rerank, safety, reward, parse, etc.).
-     *
-     * @return array<string, array{string}>
-     */
-    public static function nonChatModelProvider(): array
-    {
-        $ids = [
-            // Embeddings / retrieval.
-            'baai/bge-m3',
-            'nvidia/embed-qa-4',
-            'nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1',
-            'nvidia/llama-3.2-nv-embedqa-1b-v1',
-            'nvidia/llama-nemotron-embed-1b-v2',
-            'nvidia/llama-nemotron-embed-vl-1b-v2',
-            'nvidia/nv-embed-v1',
-            'nvidia/nv-embedcode-7b-v1',
-            'nvidia/nv-embedqa-e5-v5',
-            'nvidia/nv-embedqa-mistral-7b-v2',
-            'snowflake/arctic-embed-l',
-            'nvidia/nvclip',
-            // Safety / guard / reward / parse / detection.
-            'meta/llama-guard-4-12b',
-            'nvidia/ai-synthetic-video-detector',
-            'nvidia/gliner-pii',
-            'nvidia/llama-3.1-nemoguard-8b-content-safety',
-            'nvidia/llama-3.1-nemoguard-8b-topic-control',
-            'nvidia/llama-3.1-nemotron-safety-guard-8b-v3',
-            'nvidia/nemoretriever-parse',
-            'nvidia/nemotron-3-content-safety',
-            'nvidia/nemotron-3.5-content-safety',
-            'nvidia/nemotron-4-340b-reward',
-            'nvidia/nemotron-content-safety-reasoning-4b',
-            'nvidia/nemotron-parse',
-        ];
-        $out = [];
-        foreach ($ids as $id) {
-            $out[$id] = [$id];
-        }
-        return $out;
-    }
-
-    /**
-     * Real NVIDIA NIM vision-capable chat models (accept image input).
-     *
-     * @return array<string, array{string}>
-     */
-    public static function visionModelProvider(): array
-    {
-        $ids = [
-            'adept/fuyu-8b',
-            'google/deplot',
-            'meta/llama-3.2-11b-vision-instruct',
-            'meta/llama-3.2-90b-vision-instruct',
-            'microsoft/kosmos-2',
-            'microsoft/phi-3-vision-128k-instruct',
-            'microsoft/phi-4-multimodal-instruct',
-            'nvidia/cosmos-reason2-8b',
-            'nvidia/llama-3.1-nemotron-nano-vl-8b-v1',
-            'nvidia/nemotron-nano-12b-v2-vl',
-            'nvidia/neva-22b',
-            'nvidia/vila',
-        ];
-        $out = [];
-        foreach ($ids as $id) {
-            $out[$id] = [$id];
-        }
-        return $out;
-    }
-
-    /**
-     * Representative real NVIDIA NIM text generation (chat) models.
+     * Verified-available text (chat) models from the allowlist.
      *
      * @return array<string, array{string}>
      */
     public static function textModelProvider(): array
     {
         $ids = [
-            'meta/llama-3.1-8b-instruct',
             'meta/llama-3.3-70b-instruct',
+            'meta/llama-3.1-8b-instruct',
             'meta/llama-4-maverick-17b-128e-instruct',
+            'nvidia/nemotron-3-super-120b-a12b',
+            'nvidia/nemotron-mini-4b-instruct',
+            'nvidia/riva-translate-4b-instruct-v1.1',
             'mistralai/mixtral-8x7b-instruct-v0.1',
             'mistralai/mistral-nemotron',
-            'deepseek-ai/deepseek-coder-6.7b-instruct',
             'qwen/qwen3-next-80b-a3b-instruct',
-            'google/gemma-3-12b-it',
-            'ibm/granite-3.0-8b-instruct',
             'openai/gpt-oss-120b',
-            'nvidia/llama-3.1-nemotron-ultra-253b-v1',
-            'nvidia/nemotron-3-super-120b-a12b',
-            // Tricky: must NOT be excluded or mis-detected.
-            'nvidia/riva-translate-4b-instruct',
-            'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-            'nvidia/llama3-chatqa-1.5-70b',
-            'writer/palmyra-med-70b',
-            'bigcode/starcoder2-15b',
+            'google/gemma-2-2b-it',
+            'moonshotai/kimi-k2.6',
         ];
         $out = [];
         foreach ($ids as $id) {
@@ -168,57 +99,137 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     }
 
     /**
-     * @dataProvider nonChatModelProvider
+     * Verified-available vision-capable chat models (accept image input) from the allowlist.
+     *
+     * @return array<string, array{string}>
      */
-    public function testNonChatModelsAreRemoved(string $id): void
+    public static function visionModelProvider(): array
     {
-        $this->assertSame('excluded', $this->classify($id), "{$id} should be removed");
+        $ids = [
+            'meta/llama-3.2-11b-vision-instruct',
+            'meta/llama-3.2-90b-vision-instruct',
+            'microsoft/phi-4-multimodal-instruct',
+            'nvidia/llama-3.1-nemotron-nano-vl-8b-v1',
+            'nvidia/nemotron-nano-12b-v2-vl',
+        ];
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = [$id];
+        }
+        return $out;
     }
 
     /**
-     * @dataProvider visionModelProvider
+     * Verified-available image generation (FLUX) models from the allowlist.
+     *
+     * @return array<string, array{string}>
      */
-    public function testVisionModelsAreClassifiedAsVision(string $id): void
+    public static function imageModelProvider(): array
     {
-        $this->assertSame('vision', $this->classify($id), "{$id} should be a vision chat model");
+        $ids = [
+            'black-forest-labs/flux.1-dev',
+            'black-forest-labs/flux.1-schnell',
+            'black-forest-labs/flux.2-klein-4b',
+        ];
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = [$id];
+        }
+        return $out;
+    }
+
+    /**
+     * Catalog models that are NOT on the allowlist and therefore must be excluded.
+     *
+     * Includes non-generative microservices (embeddings/guard/etc.) as well as chat models that
+     * NVIDIA lists in the catalog but does not reliably provision for inference (they 404).
+     *
+     * @return array<string, array{string}>
+     */
+    public static function excludedModelProvider(): array
+    {
+        $ids = [
+            // Non-generative microservices.
+            'baai/bge-m3',
+            'nvidia/embed-qa-4',
+            'meta/llama-guard-4-12b',
+            'nvidia/nemotron-4-340b-reward',
+            // Chat models present in the catalog but not provisioned for inference (404).
+            'nvidia/llama-3.1-nemotron-51b-instruct',
+            'nvidia/llama-3.1-nemotron-70b-instruct',
+            'mistralai/mistral-7b-instruct-v0.3',
+            'ibm/granite-3.0-8b-instruct',
+            // Diffusion-based model that is not on our verified allowlist.
+            'google/diffusiongemma-26b-a4b-it',
+            // Completely unknown vendor/model.
+            'somevendor/some-unknown-model',
+        ];
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = [$id];
+        }
+        return $out;
     }
 
     /**
      * @dataProvider textModelProvider
      */
-    public function testTextModelsAreClassifiedAsText(string $id): void
+    public function testAllowlistedTextModelsAreExposedAsText(string $id): void
     {
         $this->assertSame('text', $this->classify($id), "{$id} should be a text generation model");
     }
 
-    public function testImageGenerationModelIsClassifiedAsImage(): void
+    /**
+     * @dataProvider visionModelProvider
+     */
+    public function testAllowlistedVisionModelsAreExposedAsVision(string $id): void
     {
-        $this->assertSame('image', $this->classify('google/diffusiongemma-26b-a4b-it'));
-        $this->assertSame('image', $this->classify('black-forest-labs/flux.1-dev'));
-        $this->assertSame('image', $this->classify('stabilityai/stable-diffusion-xl'));
+        $this->assertSame('vision', $this->classify($id), "{$id} should be a vision chat model");
     }
 
-    public function testImageModelHasImageGenerationCapability(): void
+    /**
+     * @dataProvider imageModelProvider
+     */
+    public function testAllowlistedImageModelsAreExposedAsImage(string $id): void
     {
-        $models = $this->parseIds(['google/diffusiongemma-26b-a4b-it']);
-        $this->assertCount(1, $models);
-        $caps = $models[0]->getSupportedCapabilities();
-        $isImage = false;
-        foreach ($caps as $cap) {
-            if ($cap->isImageGeneration()) {
-                $isImage = true;
-            }
-        }
-        $this->assertTrue($isImage);
+        $this->assertSame('image', $this->classify($id), "{$id} should be an image generation model");
+    }
+
+    /**
+     * @dataProvider excludedModelProvider
+     */
+    public function testNonAllowlistedModelsAreExcluded(string $id): void
+    {
+        $this->assertSame('excluded', $this->classify($id), "{$id} should be excluded");
+    }
+
+    public function testImageModelsAreSurfacedWithoutCatalogPresence(): void
+    {
+        // Image (FLUX) models are not in the /v1/models catalog; they must still be exposed even when
+        // the catalog contains only unrelated models.
+        $ids = array_map(
+            static fn (ModelMetadata $m): string => $m->getId(),
+            $this->parseIds(['some/unrelated-model'])
+        );
+        $this->assertContains('black-forest-labs/flux.1-dev', $ids);
+        $this->assertContains('black-forest-labs/flux.1-schnell', $ids);
+        $this->assertContains('black-forest-labs/flux.2-klein-4b', $ids);
+        // ...but chat models require catalog presence, so an absent chat model should not appear.
+        $this->assertNotContains('meta/llama-3.1-8b-instruct', $ids);
     }
 
     public function testChatModelsHaveTextGenerationCapability(): void
     {
-        $models = $this->parseIds(['meta/llama-3.1-8b-instruct']);
-        $this->assertCount(1, $models);
-        $caps = $models[0]->getSupportedCapabilities();
+        $chat = null;
+        foreach ($this->parseIds(['meta/llama-3.1-8b-instruct']) as $model) {
+            if ($model->getId() === 'meta/llama-3.1-8b-instruct') {
+                $chat = $model;
+                break;
+            }
+        }
+        $this->assertNotNull($chat);
         $isText = false;
-        foreach ($caps as $cap) {
+        foreach ($chat->getSupportedCapabilities() as $cap) {
             if ($cap->isTextGeneration()) {
                 $isText = true;
             }
@@ -226,24 +237,78 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
         $this->assertTrue($isText);
     }
 
-    public function testVendorSortingOrder(): void
+    public function testChatModelsDoNotAdvertiseImageGeneration(): void
     {
+        // Chat/vision models must only advertise text generation, never image generation.
+        $chatIds = [
+            'meta/llama-3.1-8b-instruct',
+            'meta/llama-3.2-90b-vision-instruct',
+            'nvidia/nemotron-3-super-120b-a12b',
+        ];
+        foreach ($this->parseIds($chatIds) as $model) {
+            if (!in_array($model->getId(), $chatIds, true)) {
+                continue; // Skip the always-present image models.
+            }
+            foreach ($model->getSupportedCapabilities() as $cap) {
+                $this->assertFalse(
+                    $cap->isImageGeneration(),
+                    $model->getId() . ' must not advertise image generation'
+                );
+            }
+        }
+    }
+
+    public function testImageModelsAdvertiseImageGenerationCapability(): void
+    {
+        foreach ($this->parseIds(['some/unrelated-model']) as $model) {
+            if ($model->getId() !== 'black-forest-labs/flux.1-dev') {
+                continue;
+            }
+            $isImage = false;
+            foreach ($model->getSupportedCapabilities() as $cap) {
+                if ($cap->isImageGeneration()) {
+                    $isImage = true;
+                }
+            }
+            $this->assertTrue($isImage, 'FLUX model must advertise image generation');
+            return;
+        }
+        $this->fail('flux.1-dev was not surfaced');
+    }
+
+    public function testOrderFollowsAllowlistNotCatalog(): void
+    {
+        // Even when the catalog returns them in a different order, the curated order is preserved.
         $ids = array_map(
             static fn (ModelMetadata $m): string => $m->getId(),
             $this->parseIds([
-                'qwen/qwen2.5-7b-instruct',
-                'meta/llama-3.1-8b-instruct',
-                'mistralai/mistral-7b-instruct-v0.3',
+                'qwen/qwen3-next-80b-a3b-instruct',
                 'nvidia/nemotron-3-super-120b-a12b',
-                'somevendor/some-model-instruct',
+                'meta/llama-3.1-8b-instruct',
+                'meta/llama-3.3-70b-instruct',
             ])
         );
 
-        $this->assertSame('nvidia/nemotron-3-super-120b-a12b', $ids[0]);
+        // meta/llama-3.3-70b-instruct is first in the allowlist, then meta/llama-3.1-8b-instruct.
+        $this->assertSame('meta/llama-3.3-70b-instruct', $ids[0]);
         $this->assertSame('meta/llama-3.1-8b-instruct', $ids[1]);
-        $this->assertSame('mistralai/mistral-7b-instruct-v0.3', $ids[2]);
-        $this->assertSame('qwen/qwen2.5-7b-instruct', $ids[3]);
-        $this->assertSame('somevendor/some-model-instruct', $ids[4]);
+        $this->assertSame('nvidia/nemotron-3-super-120b-a12b', $ids[2]);
+        $this->assertSame('qwen/qwen3-next-80b-a3b-instruct', $ids[3]);
+    }
+
+    public function testOnlyCatalogPresentChatModelsAreReturned(): void
+    {
+        // Only the chat model present in the catalog appears; other allowlisted chat models do not.
+        // (The FLUX image models are always appended and are filtered out here.)
+        $ids = array_map(
+            static fn (ModelMetadata $m): string => $m->getId(),
+            $this->parseIds(['meta/llama-3.1-8b-instruct'])
+        );
+        $chatIds = array_values(array_filter(
+            $ids,
+            static fn (string $id): bool => strpos($id, 'black-forest-labs/') !== 0
+        ));
+        $this->assertSame(['meta/llama-3.1-8b-instruct'], $chatIds);
     }
 
     public function testMissingDataThrows(): void
@@ -256,26 +321,9 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
         $method->invoke($directory, new Response(200, [], (string) json_encode(['object' => 'list'])));
     }
 
-    public function testFullCatalogClassificationIsStable(): void
+    public function testCapabilityEnumIsUsable(): void
     {
-        // A realistic mixed batch returns only chat + image models, with non-chat removed.
-        $all = array_merge(
-            array_map(static fn (array $a): string => $a[0], array_values(self::textModelProvider())),
-            array_map(static fn (array $a): string => $a[0], array_values(self::visionModelProvider())),
-            array_map(static fn (array $a): string => $a[0], array_values(self::nonChatModelProvider())),
-            ['google/diffusiongemma-26b-a4b-it']
-        );
-        $models = $this->parseIds($all);
-
-        $expectedKept = count(self::textModelProvider()) + count(self::visionModelProvider()) + 1;
-        $this->assertCount($expectedKept, $models, 'Only chat and image models should be kept.');
-
-        // Every kept model must carry a real capability.
-        foreach ($models as $model) {
-            $this->assertNotEmpty($model->getSupportedCapabilities());
-        }
-
-        // Sanity: CapabilityEnum is usable (guards against SDK API drift).
+        // Sanity guard against SDK API drift.
         $this->assertTrue(CapabilityEnum::textGeneration()->isTextGeneration());
     }
 }

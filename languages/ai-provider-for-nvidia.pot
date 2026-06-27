@@ -21,7 +21,7 @@ msgstr ""
 
 #. Description of the plugin
 #: ai-provider-for-nvidia.php
-msgid "AI Provider for NVIDIA NIM for the WordPress AI Client. Adds NVIDIA-hosted models (Llama, Nemotron, Mistral, DeepSeek, and more) as a provider."
+msgid "NVIDIA NIM provider for the WordPress AI Client (Llama, Nemotron, Mistral, Qwen, and more)."
 msgstr ""
 
 #. Author of the plugin
@@ -34,5 +34,5 @@ msgid "AI Provider for NVIDIA requires the PHP AI Client, which is bundled with 
 msgstr ""
 
 #: src/Provider/NvidiaProvider.php:78
-msgid "Text and image generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more)."
+msgid "Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, Qwen) and image generation with FLUX models."
 msgstr ""

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace WordPress\NvidiaAiProvider\Metadata;
 
+use WordPress\AiClient\Files\Enums\FileTypeEnum;
+use WordPress\AiClient\Files\Enums\MediaOrientationEnum;
 use WordPress\AiClient\Messages\Enums\ModalityEnum;
 use WordPress\AiClient\Providers\Http\DTO\Request;
 use WordPress\AiClient\Providers\Http\DTO\Response;
@@ -18,6 +20,15 @@ use WordPress\NvidiaAiProvider\Provider\NvidiaProvider;
 
 /**
  * Class for the NVIDIA NIM model metadata directory.
+ *
+ * Models are discovered dynamically from the NVIDIA NIM `/models` endpoint. Because the API does not
+ * report capabilities, each model is classified by its ID:
+ *
+ * - Non-chat models (embeddings, reranking, retrieval, safety/guard, reward, parsing, detection,
+ *   speech, and other non-generative microservices) are removed.
+ * - Image generation models are exposed with the image generation capability.
+ * - Vision-capable chat models additionally accept image input.
+ * - All remaining models are treated as text generation (chat) models.
  *
  * @since 1.0.0
  *
@@ -56,9 +67,9 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
         }
 
         /*
-         * The NVIDIA NIM API does not return model capabilities, so we hardcode them here.
-         * Chat models support text generation and chat history; vision-capable models
-         * additionally accept image input.
+         * The NVIDIA NIM API does not return model capabilities, so they are hardcoded here.
+         * Chat models support text generation and chat history; vision-capable models additionally
+         * accept image input; image generation models output images.
          */
         $chatCapabilities = [
             CapabilityEnum::textGeneration(),
@@ -93,6 +104,24 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
             ]
         );
 
+        $imageCapabilities = [
+            CapabilityEnum::imageGeneration(),
+        ];
+        $imageOptions = [
+            new SupportedOption(OptionEnum::inputModalities(), [[ModalityEnum::text()]]),
+            new SupportedOption(OptionEnum::outputModalities(), [[ModalityEnum::image()]]),
+            new SupportedOption(OptionEnum::candidateCount()),
+            new SupportedOption(OptionEnum::outputMimeType(), ['image/png', 'image/jpeg']),
+            new SupportedOption(OptionEnum::outputFileType(), [FileTypeEnum::inline(), FileTypeEnum::remote()]),
+            new SupportedOption(OptionEnum::outputMediaOrientation(), [
+                MediaOrientationEnum::square(),
+                MediaOrientationEnum::landscape(),
+                MediaOrientationEnum::portrait(),
+            ]),
+            new SupportedOption(OptionEnum::outputMediaAspectRatio(), ['1:1', '3:2', '2:3']),
+            new SupportedOption(OptionEnum::customOptions()),
+        ];
+
         $modelsData = (array) $responseData['data'];
 
         $models = [];
@@ -102,21 +131,27 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
             }
             $modelId = $modelData['id'];
 
-            // Skip non-chat models (embeddings, reranking, image, audio, safety guards, etc.).
-            if (!self::isTextGenerationModel($modelId)) {
+            // Remove models that are not chat/text or image generation (embeddings, rerankers,
+            // safety guards, reward models, parsers, detectors, speech, etc.).
+            if (self::isNonChatModel($modelId)) {
                 continue;
             }
 
-            if (self::isVisionModel($modelId)) {
+            if (self::isImageGenerationModel($modelId)) {
+                $modelCaps = $imageCapabilities;
+                $modelOptions = $imageOptions;
+            } elseif (self::isVisionModel($modelId)) {
+                $modelCaps = $chatCapabilities;
                 $modelOptions = $visionOptions;
             } else {
+                $modelCaps = $chatCapabilities;
                 $modelOptions = $textOptions;
             }
 
             $models[] = new ModelMetadata(
                 $modelId,
                 $modelId, // The NVIDIA NIM API does not return a display name.
-                $chatCapabilities,
+                $modelCaps,
                 $modelOptions
             );
         }
@@ -127,40 +162,64 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
     }
 
     /**
-     * Checks whether a NVIDIA NIM model is a text generation (chat) model.
+     * Checks whether a NVIDIA NIM model is NOT a text/chat or image generation model.
      *
-     * The NVIDIA NIM catalog also exposes embedding, reranking, image, audio, and
-     * retrieval models which are not text generation models. This filters those out.
+     * The NVIDIA NIM catalog exposes many non-generative microservices (embeddings, reranking,
+     * retrieval, safety/guard, reward, parsing, detection, OCR, speech, etc.) which the PHP AI
+     * Client cannot use for text or image generation. Those are removed.
      *
      * @since 1.0.0
      *
      * @param string $modelId The model ID.
-     * @return bool True if the model is a text generation model, false otherwise.
+     * @return bool True if the model is not usable for chat or image generation.
      */
-    private static function isTextGenerationModel(string $modelId): bool
+    private static function isNonChatModel(string $modelId): bool
     {
-        return !(bool) preg_match(
-            '/(embed|embedding|embedqa|rerank|reranking|retrieval|'
-            . 'stable-diffusion|sdxl|flux|consistory|'
-            . 'parakeet|canary|fastpitch|hifigan|whisper|riva|'
-            . 'ocdrnet|paddleocr|nv-dinov|segment|maxine|'
-            . 'protein|molmim|esmfold|diffdock)/i',
+        return (bool) preg_match(
+            '#('
+            // Embeddings / reranking / retrieval.
+            . 'embed|embedding|embedqa|bge|arctic|rerank|retriev|nemoretriever|'
+            // Safety / guard / moderation / reward / classification.
+            . 'guard|safety|topic-control|moderation|reward|gliner|'
+            // Parsing / detection / OCR / vision-utility (non-chat).
+            . 'parse|detector|ocr|ocdrnet|paddleocr|nvclip|nv-clip|dinov|segment|'
+            // Speech / audio.
+            . 'parakeet|canary|whisper|fastpitch|hifigan|'
+            // Biology / scientific (non-chat microservices).
+            . 'protein|molmim|esmfold|diffdock|fingerprint'
+            . ')#i',
             $modelId
         );
     }
 
     /**
-     * Checks whether a NVIDIA NIM model supports image input (vision).
+     * Checks whether a NVIDIA NIM model is an image generation model.
      *
      * @since 1.0.0
      *
      * @param string $modelId The model ID.
-     * @return bool True if the model supports image input, false otherwise.
+     * @return bool True if the model generates images from text.
+     */
+    private static function isImageGenerationModel(string $modelId): bool
+    {
+        return (bool) preg_match(
+            '#(diffusion|stable-diffusion|sdxl|sd3|sd-3|flux|consistory|qwen-image|kandinsky|playground-v)#i',
+            $modelId
+        );
+    }
+
+    /**
+     * Checks whether a NVIDIA NIM chat model supports image input (vision).
+     *
+     * @since 1.0.0
+     *
+     * @param string $modelId The model ID.
+     * @return bool True if the model accepts image input.
      */
     private static function isVisionModel(string $modelId): bool
     {
         return (bool) preg_match(
-            '/(vision|-vl-|-vl$|vlm|llava|neva|kosmos|pixtral|phi-3\.5-vision|phi-3-vision)/i',
+            '#(vision|multimodal|llava|fuyu|deplot|kosmos|cosmos-reason|neva|vila|pixtral|vlm|-vl-|-vl$)#i',
             $modelId
         );
     }
@@ -207,7 +266,7 @@ class NvidiaModelMetadataDirectory extends AbstractOpenAiCompatibleModelMetadata
     /**
      * Returns a sort rank for a model ID based on its vendor namespace.
      *
-     * Lower numbers sort earlier. NVIDIA's own Nemotron models are preferred first,
+     * Lower numbers sort earlier. NVIDIA's own models are preferred first,
      * followed by other popular open model families.
      *
      * @since 1.0.0

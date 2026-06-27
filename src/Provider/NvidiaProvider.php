@@ -16,6 +16,7 @@ use WordPress\AiClient\Providers\Http\Enums\RequestAuthenticationMethod;
 use WordPress\AiClient\Providers\Models\Contracts\ModelInterface;
 use WordPress\AiClient\Providers\Models\DTO\ModelMetadata;
 use WordPress\NvidiaAiProvider\Metadata\NvidiaModelMetadataDirectory;
+use WordPress\NvidiaAiProvider\Models\NvidiaImageGenerationModel;
 use WordPress\NvidiaAiProvider\Models\NvidiaTextGenerationModel;
 
 /**
@@ -49,6 +50,9 @@ class NvidiaProvider extends AbstractApiProvider
             if ($capability->isTextGeneration()) {
                 return new NvidiaTextGenerationModel($modelMetadata, $providerMetadata);
             }
+            if ($capability->isImageGeneration()) {
+                return new NvidiaImageGenerationModel($modelMetadata, $providerMetadata);
+            }
         }
 
         throw new RuntimeException(
@@ -75,10 +79,10 @@ class NvidiaProvider extends AbstractApiProvider
             // For WordPress, we should translate the description.
             if (function_exists('__')) {
                 // phpcs:ignore Generic.Files.LineLength.TooLong
-                $providerMetadataArgs[] = __('Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more).', 'ai-provider-for-nvidia');
+                $providerMetadataArgs[] = __('Text and image generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more).', 'ai-provider-for-nvidia');
             } else {
                 // phpcs:ignore Generic.Files.LineLength.TooLong -- Description literal, kept in sync with the translated string above.
-                $providerMetadataArgs[] = 'Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more).';
+                $providerMetadataArgs[] = 'Text and image generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more).';
             }
         }
         // Provider logoPath support was added in 1.3.0.

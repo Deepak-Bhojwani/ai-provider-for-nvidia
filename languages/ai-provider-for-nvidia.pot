@@ -34,5 +34,5 @@ msgid "AI Provider for NVIDIA requires the PHP AI Client, which is bundled with 
 msgstr ""
 
 #: src/Provider/NvidiaProvider.php:78
-msgid "Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more)."
+msgid "Text and image generation with NVIDIA NIM models (Llama, Nemotron, Mistral, DeepSeek, and more)."
 msgstr ""

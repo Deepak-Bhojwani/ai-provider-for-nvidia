@@ -14,6 +14,7 @@ phpcs.xml.dist
 phpstan.neon.dist
 phpunit.xml.dist
 MASTER-PLAN.md
+TESTING-GUIDE.md
 README.md
 .phpunit.result.cache
 .phpcs.cache

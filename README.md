@@ -65,7 +65,13 @@ echo $result->toText();
 
 ## Supported Models
 
-Available models are dynamically discovered from the NVIDIA NIM API. This includes chat models for text generation (Llama, Nemotron, Mistral, DeepSeek, Qwen, and more), with image input support on vision-capable models. Embedding, reranking, image, and audio models are filtered out. See the [NVIDIA model catalog](https://build.nvidia.com/models) for the full list.
+Available models are dynamically discovered from the NVIDIA NIM API and classified by capability:
+
+- **Text generation** — chat models (Llama, Nemotron, Mistral, DeepSeek, Qwen, and more), with image input on vision-capable models.
+- **Image generation** — NVIDIA-hosted image models exposed via the OpenAI-compatible Images API.
+- Non-generative models (embeddings, reranking, safety/guard, speech, etc.) are filtered out.
+
+See the [NVIDIA model catalog](https://build.nvidia.com/models) for the full list.
 
 ## Configuration
 

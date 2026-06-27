@@ -19,6 +19,8 @@ use WordPress\NvidiaAiProvider\Metadata\NvidiaModelMetadataDirectory;
 use WordPress\NvidiaAiProvider\Models\NvidiaImageGenerationModel;
 use WordPress\NvidiaAiProvider\Models\NvidiaTextGenerationModel;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- internal exception text, not browser output.
+
 /**
  * Class for the NVIDIA NIM provider.
  *

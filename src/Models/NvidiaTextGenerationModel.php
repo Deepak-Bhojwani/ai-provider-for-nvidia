@@ -25,6 +25,8 @@ use WordPress\AiClient\Tools\DTO\FunctionCall;
 use WordPress\AiClient\Tools\DTO\FunctionDeclaration;
 use WordPress\NvidiaAiProvider\Provider\NvidiaProvider;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- internal exception text, not browser output.
+
 /**
  * Class for a NVIDIA NIM text generation model using the OpenAI-compatible Chat Completions API.
  *

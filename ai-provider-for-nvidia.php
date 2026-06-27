@@ -106,17 +106,15 @@ function maybe_show_missing_client_notice(): void
         return;
     }
 
-    $message = esc_html__(
-        // phpcs:ignore Generic.Files.LineLength.TooLong -- Translatable strings must not be split.
-        'AI Provider for NVIDIA requires the PHP AI Client, which is bundled with WordPress 7.0 or the WordPress AI plugin. Please install and activate it to enable the NVIDIA provider.',
-        'ai-provider-for-nvidia'
-    );
-
     printf(
         // phpcs:ignore Generic.Files.LineLength.TooLong -- Static notice markup.
         '<div id="ai-provider-for-nvidia-notice" class="notice notice-warning is-dismissible" data-nonce="%s"><p>%s</p></div>',
         esc_attr(wp_create_nonce(DISMISS_NOTICE_ACTION)),
-        $message
+        esc_html__(
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- Translatable strings must not be split.
+            'AI Provider for NVIDIA requires the PHP AI Client, which is bundled with WordPress 7.0 or the WordPress AI plugin. Please install and activate it to enable the NVIDIA provider.',
+            'ai-provider-for-nvidia'
+        )
     );
 
     // Persist the dismissal when the user clicks the notice's "X" (no jQuery dependency).

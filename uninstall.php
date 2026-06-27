@@ -1,0 +1,21 @@
+<?php
+
+/**
+ * Uninstall handler for AI Provider for NVIDIA.
+ *
+ * The plugin stores no options, tables, transients, or cron events. The only
+ * persisted data is a per-user meta flag recording dismissal of the
+ * "PHP AI Client is missing" admin notice, which is removed here.
+ *
+ * @package WordPress\NvidiaAiProvider
+ */
+
+declare(strict_types=1);
+
+if (!defined('WP_UNINSTALL_PLUGIN')) {
+    exit;
+}
+
+// Remove the dismissal flag for all users. Keep this key in sync with
+// DISMISS_NOTICE_META in ai-provider-for-nvidia.php.
+delete_metadata('user', 0, 'ai_provider_for_nvidia_notice_dismissed', '', true);

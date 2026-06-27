@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="NVIDIA NIM provider">
+  <rect width="40" height="40" rx="8" fill="#76b900"/>
+  <!-- Abstract chip / inference glyph (original mark, not the NVIDIA logo) -->
+  <g fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="13" y="13" width="14" height="14" rx="2.5"/>
+    <!-- pins -->
+    <path d="M17 13V9 M23 13V9 M17 31v-4 M23 31v-4 M13 17H9 M13 23H9 M31 17h-4 M31 23h-4"/>
+  </g>
+  <circle cx="20" cy="20" r="3.2" fill="#ffffff"/>
+</svg>

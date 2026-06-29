@@ -62,14 +62,14 @@ add_action('init', __NAMESPACE__ . '\\register_provider', 5);
  *
  * @since 1.0.0
  */
-const DISMISS_NOTICE_ACTION = 'ai_provider_for_nvidia_dismiss_notice';
+const DISMISS_NOTICE_ACTION = 'dbaipfn_dismiss_notice';
 
 /**
  * User meta key storing the per-user dismissal of the missing-client notice.
  *
  * @since 1.0.0
  */
-const DISMISS_NOTICE_META = 'ai_provider_for_nvidia_notice_dismissed';
+const DISMISS_NOTICE_META = 'dbaipfn_notice_dismissed';
 
 /**
  * Shows an admin notice when the PHP AI Client is not available.

@@ -18,4 +18,4 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 
 // Remove the dismissal flag for all users. Keep this key in sync with
 // DISMISS_NOTICE_META in ai-provider-for-nvidia.php.
-delete_metadata('user', 0, 'ai_provider_for_nvidia_notice_dismissed', '', true);
+delete_metadata('user', 0, 'dbaipfn_notice_dismissed', '', true);

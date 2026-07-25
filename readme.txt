@@ -1,6 +1,6 @@
 === AI Provider for NVIDIA ===
 Contributors: deepakbhojwani
-Tags: ai, nvidia, llama, nemotron, connector
+Tags: ai, nvidia, llama, ai provider, connector
 Requires at least: 6.9
 Tested up to: 7.0
 Stable tag: 1.0.0

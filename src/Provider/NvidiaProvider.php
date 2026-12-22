@@ -7,7 +7,6 @@ namespace WordPress\NvidiaAiProvider\Provider;
 use WordPress\AiClient\AiClient;
 use WordPress\AiClient\Common\Exception\RuntimeException;
 use WordPress\AiClient\Providers\ApiBasedImplementation\AbstractApiProvider;
-use WordPress\AiClient\Providers\ApiBasedImplementation\ListModelsApiBasedProviderAvailability;
 use WordPress\AiClient\Providers\Contracts\ModelMetadataDirectoryInterface;
 use WordPress\AiClient\Providers\Contracts\ProviderAvailabilityInterface;
 use WordPress\AiClient\Providers\DTO\ProviderMetadata;
@@ -81,10 +80,10 @@ class NvidiaProvider extends AbstractApiProvider
             // For WordPress, we should translate the description.
             if (function_exists('__')) {
                 // phpcs:ignore Generic.Files.LineLength.TooLong
-                $providerMetadataArgs[] = __('Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, Qwen) and image generation with FLUX models.', 'ai-provider-for-nvidia');
+                $providerMetadataArgs[] = __('Text generation with NVIDIA NIM models (Nemotron, Laguna) and image generation with FLUX models.', 'ai-provider-for-nvidia');
             } else {
                 // phpcs:ignore Generic.Files.LineLength.TooLong -- Description literal, kept in sync with the translated string above.
-                $providerMetadataArgs[] = 'Text generation with NVIDIA NIM models (Llama, Nemotron, Mistral, Qwen) and image generation with FLUX models.';
+                $providerMetadataArgs[] = 'Text generation with NVIDIA NIM models (Nemotron, Laguna) and image generation with FLUX models.';
             }
         }
         // Provider logoPath support was added in 1.3.0.
@@ -97,12 +96,15 @@ class NvidiaProvider extends AbstractApiProvider
     /**
      * {@inheritDoc}
      *
+     * NVIDIA's model catalog is public, so listing models alone cannot detect an invalid key;
+     * {@see NvidiaProviderAvailability} also verifies the key against an authenticated endpoint.
+     *
      * @since 1.0.0
+     * @since 1.0.1 Verifies the API key instead of only listing models.
      */
     protected static function createProviderAvailability(): ProviderAvailabilityInterface
     {
-        // Check valid API access by attempting to list models.
-        return new ListModelsApiBasedProviderAvailability(
+        return new NvidiaProviderAvailability(
             static::modelMetadataDirectory()
         );
     }

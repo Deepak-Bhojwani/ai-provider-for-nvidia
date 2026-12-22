@@ -78,18 +78,9 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     public static function textModelProvider(): array
     {
         $ids = [
-            'meta/llama-3.3-70b-instruct',
-            'meta/llama-3.1-8b-instruct',
-            'meta/llama-4-maverick-17b-128e-instruct',
-            'nvidia/nemotron-3-super-120b-a12b',
-            'nvidia/nemotron-mini-4b-instruct',
-            'nvidia/riva-translate-4b-instruct-v1.1',
-            'mistralai/mixtral-8x7b-instruct-v0.1',
-            'mistralai/mistral-nemotron',
-            'qwen/qwen3-next-80b-a3b-instruct',
-            'openai/gpt-oss-120b',
-            'google/gemma-2-2b-it',
-            'moonshotai/kimi-k2.6',
+            'nvidia/nemotron-3-ultra-550b-a55b',
+            'nvidia/nemotron-3.5-lightning-30b-a3b',
+            'poolside/laguna-xs-2.1',
         ];
         $out = [];
         foreach ($ids as $id) {
@@ -106,11 +97,8 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     public static function visionModelProvider(): array
     {
         $ids = [
-            'meta/llama-3.2-11b-vision-instruct',
-            'meta/llama-3.2-90b-vision-instruct',
-            'microsoft/phi-4-multimodal-instruct',
-            'nvidia/llama-3.1-nemotron-nano-vl-8b-v1',
-            'nvidia/nemotron-nano-12b-v2-vl',
+            'nvidia/nemotron-3.5-super-vl-120b-a12b',
+            'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
         ];
         $out = [];
         foreach ($ids as $id) {
@@ -127,8 +115,7 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     public static function imageModelProvider(): array
     {
         $ids = [
-            'black-forest-labs/flux.1-dev',
-            'black-forest-labs/flux.1-schnell',
+            'black-forest-labs/flux-3-image-klein',
             'black-forest-labs/flux.2-klein-4b',
         ];
         $out = [];
@@ -159,8 +146,23 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
             'nvidia/llama-3.1-nemotron-70b-instruct',
             'mistralai/mistral-7b-instruct-v0.3',
             'ibm/granite-3.0-8b-instruct',
-            // Diffusion-based model that is not on our verified allowlist.
-            'google/diffusiongemma-26b-a4b-it',
+            // Listed in the catalog but "Function not found for account" when called.
+            'moonshotai/kimi-k2.6',
+            // Retired by NVIDIA in 2026 (HTTP 410), removed from the allowlist in 1.0.1.
+            'meta/llama-3.3-70b-instruct',
+            'meta/llama-3.1-8b-instruct',
+            'mistralai/mistral-nemotron',
+            'qwen/qwen3-next-80b-a3b-instruct',
+            'nvidia/nemotron-3-super-120b-a12b',
+            'openai/gpt-oss-20b',
+            'meta/llama-3.2-11b-vision-instruct',
+            // Listed in the catalog but timing out or not provisioned when called.
+            'qwen/qwen4-35b-a3b',
+            'thinkingmachines/inkling-2-small',
+            'google/gemma-3-12b-it',
+            'z-ai/glm-5.3-flash',
+            // Too slow for WordPress HTTP timeouts (cold start > 60s).
+            'meta/llama-3.2-90b-vision-instruct',
             // Completely unknown vendor/model.
             'somevendor/some-unknown-model',
         ];
@@ -211,18 +213,20 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
             static fn (ModelMetadata $m): string => $m->getId(),
             $this->parseIds(['some/unrelated-model'])
         );
-        $this->assertContains('black-forest-labs/flux.1-dev', $ids);
-        $this->assertContains('black-forest-labs/flux.1-schnell', $ids);
+        $this->assertContains('black-forest-labs/flux-3-image-klein', $ids);
         $this->assertContains('black-forest-labs/flux.2-klein-4b', $ids);
+        // NVIDIA retired the FLUX.1 endpoints, so they are not offered.
+        $this->assertNotContains('black-forest-labs/flux.1-dev', $ids);
+        $this->assertNotContains('black-forest-labs/flux.1-schnell', $ids);
         // ...but chat models require catalog presence, so an absent chat model should not appear.
-        $this->assertNotContains('meta/llama-3.1-8b-instruct', $ids);
+        $this->assertNotContains('nvidia/nemotron-3-ultra-550b-a55b', $ids);
     }
 
     public function testChatModelsHaveTextGenerationCapability(): void
     {
         $chat = null;
-        foreach ($this->parseIds(['meta/llama-3.1-8b-instruct']) as $model) {
-            if ($model->getId() === 'meta/llama-3.1-8b-instruct') {
+        foreach ($this->parseIds(['nvidia/nemotron-3-ultra-550b-a55b']) as $model) {
+            if ($model->getId() === 'nvidia/nemotron-3-ultra-550b-a55b') {
                 $chat = $model;
                 break;
             }
@@ -241,9 +245,9 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     {
         // Chat/vision models must only advertise text generation, never image generation.
         $chatIds = [
-            'meta/llama-3.1-8b-instruct',
-            'meta/llama-3.2-90b-vision-instruct',
-            'nvidia/nemotron-3-super-120b-a12b',
+            'poolside/laguna-xs-2.1',
+            'nvidia/nemotron-3.5-super-vl-120b-a12b',
+            'nvidia/nemotron-3-ultra-550b-a55b',
         ];
         foreach ($this->parseIds($chatIds) as $model) {
             if (!in_array($model->getId(), $chatIds, true)) {
@@ -261,7 +265,7 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
     public function testImageModelsAdvertiseImageGenerationCapability(): void
     {
         foreach ($this->parseIds(['some/unrelated-model']) as $model) {
-            if ($model->getId() !== 'black-forest-labs/flux.1-dev') {
+            if ($model->getId() !== 'black-forest-labs/flux-3-image-klein') {
                 continue;
             }
             $isImage = false;
@@ -273,7 +277,7 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
             $this->assertTrue($isImage, 'FLUX model must advertise image generation');
             return;
         }
-        $this->fail('flux.1-dev was not surfaced');
+        $this->fail('flux-3-image-klein was not surfaced');
     }
 
     public function testOrderFollowsAllowlistNotCatalog(): void
@@ -282,18 +286,18 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
         $ids = array_map(
             static fn (ModelMetadata $m): string => $m->getId(),
             $this->parseIds([
-                'qwen/qwen3-next-80b-a3b-instruct',
-                'nvidia/nemotron-3-super-120b-a12b',
-                'meta/llama-3.1-8b-instruct',
-                'meta/llama-3.3-70b-instruct',
+                'poolside/laguna-xs-2.1',
+                'nvidia/nemotron-3.5-lightning-30b-a3b',
+                'nvidia/nemotron-3.5-super-vl-120b-a12b',
+                'nvidia/nemotron-3-ultra-550b-a55b',
             ])
         );
 
-        // meta/llama-3.3-70b-instruct is first in the allowlist, then meta/llama-3.1-8b-instruct.
-        $this->assertSame('meta/llama-3.3-70b-instruct', $ids[0]);
-        $this->assertSame('meta/llama-3.1-8b-instruct', $ids[1]);
-        $this->assertSame('nvidia/nemotron-3-super-120b-a12b', $ids[2]);
-        $this->assertSame('qwen/qwen3-next-80b-a3b-instruct', $ids[3]);
+        // nemotron-3-ultra is first in the allowlist (the default), then nemotron-3.5-super-vl.
+        $this->assertSame('nvidia/nemotron-3-ultra-550b-a55b', $ids[0]);
+        $this->assertSame('nvidia/nemotron-3.5-super-vl-120b-a12b', $ids[1]);
+        $this->assertSame('nvidia/nemotron-3.5-lightning-30b-a3b', $ids[2]);
+        $this->assertSame('poolside/laguna-xs-2.1', $ids[3]);
     }
 
     public function testOnlyCatalogPresentChatModelsAreReturned(): void
@@ -302,13 +306,13 @@ final class NvidiaModelMetadataDirectoryTest extends TestCase
         // (The FLUX image models are always appended and are filtered out here.)
         $ids = array_map(
             static fn (ModelMetadata $m): string => $m->getId(),
-            $this->parseIds(['meta/llama-3.1-8b-instruct'])
+            $this->parseIds(['poolside/laguna-xs-2.1'])
         );
         $chatIds = array_values(array_filter(
             $ids,
             static fn (string $id): bool => strpos($id, 'black-forest-labs/') !== 0
         ));
-        $this->assertSame(['meta/llama-3.1-8b-instruct'], $chatIds);
+        $this->assertSame(['poolside/laguna-xs-2.1'], $chatIds);
     }
 
     public function testMissingDataThrows(): void

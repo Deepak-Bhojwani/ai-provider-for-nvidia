@@ -39,7 +39,7 @@ use WordPress\AiClient\Results\Enums\FinishReasonEnum;
  *
  * @phpstan-type ArtifactData array{base64?: string, finishReason?: string}
  * @phpstan-type ImageResponseData array{artifacts?: list<ArtifactData>}
- * @phpstan-type ModelProfile array{cfg_scale: float, cfg_max: float, steps: int, steps_max: int}
+ * @phpstan-type ModelProfile array{cfg_scale: float|null, cfg_max: float, steps: int|null, steps_max: int}
  */
 class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageGenerationModelInterface
 {
@@ -69,15 +69,26 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
      *
      * Each FLUX variant accepts a different range of `cfg_scale` and `steps`. The defaults are chosen
      * for a good quality/speed balance; user-provided custom options are clamped to the maximums.
+     * A null default leaves the parameter out of the request, so the model uses its own default.
      *
      * @since 1.0.0
+     * @since 1.0.1 Added FLUX 3 [klein] and removed the retired FLUX.1 models.
      *
      * @var array<string, ModelProfile>
      */
     private const MODEL_PROFILES = [
-        'black-forest-labs/flux.1-schnell' => ['cfg_scale' => 0.0, 'cfg_max' => 0.0, 'steps' => 4, 'steps_max' => 4],
-        'black-forest-labs/flux.1-dev' => ['cfg_scale' => 3.5, 'cfg_max' => 9.0, 'steps' => 28, 'steps_max' => 100],
-        'black-forest-labs/flux.2-klein-4b' => ['cfg_scale' => 1.0, 'cfg_max' => 1.0, 'steps' => 4, 'steps_max' => 4],
+        'black-forest-labs/flux-3-image-klein' => [
+            'cfg_scale' => null,
+            'cfg_max' => 20.0,
+            'steps' => null,
+            'steps_max' => 50,
+        ],
+        'black-forest-labs/flux.2-klein-4b' => [
+            'cfg_scale' => 1.0,
+            'cfg_max' => 1.0,
+            'steps' => 4,
+            'steps_max' => 4,
+        ],
     ];
 
     /**
@@ -183,11 +194,15 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
 
         $params = [
             'prompt' => $this->preparePromptParam($prompt),
-            'cfg_scale' => $profile['cfg_scale'],
             'width' => $width,
             'height' => $height,
-            'steps' => $profile['steps'],
         ];
+        if ($profile['cfg_scale'] !== null) {
+            $params['cfg_scale'] = $profile['cfg_scale'];
+        }
+        if ($profile['steps'] !== null) {
+            $params['steps'] = $profile['steps'];
+        }
 
         /*
          * Any custom options are added to the parameters as well. This lets developers tune
@@ -199,10 +214,10 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
             $params[$key] = $value;
         }
 
-        if (is_numeric($params['cfg_scale'])) {
+        if (isset($params['cfg_scale']) && is_numeric($params['cfg_scale'])) {
             $params['cfg_scale'] = min((float) $params['cfg_scale'], $profile['cfg_max']);
         }
-        if (is_numeric($params['steps'])) {
+        if (isset($params['steps']) && is_numeric($params['steps'])) {
             $params['steps'] = min((int) $params['steps'], $profile['steps_max']);
         }
 
@@ -254,10 +269,11 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
     /**
      * Resolves the requested orientation/aspect ratio into NVIDIA-supported width and height values.
      *
-     * The FLUX models accept a discrete set of dimensions; 1024x1024 (square), 1344x896 (landscape)
-     * and 896x1344 (portrait) are valid across all of the supported models.
+     * The FLUX models accept a discrete set of dimensions; 1024x1024 (square), 1248x832 (landscape)
+     * and 832x1248 (portrait) stay within the maximum area that the supported models accept.
      *
      * @since 1.0.0
+     * @since 1.0.1 Changed the landscape and portrait sizes to fit the FLUX 3 [klein] maximum area.
      *
      * @param MediaOrientationEnum|null $orientation The desired media orientation.
      * @param string|null $aspectRatio The desired media aspect ratio.
@@ -270,9 +286,9 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
                 case '1:1':
                     return [1024, 1024];
                 case '3:2':
-                    return [1344, 896];
+                    return [1248, 832];
                 case '2:3':
-                    return [896, 1344];
+                    return [832, 1248];
                 default:
                     throw new InvalidArgumentException(
                         'The aspect ratio "' . $aspectRatio . '" is not supported.'
@@ -282,10 +298,10 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
 
         if ($orientation !== null) {
             if ($orientation->isLandscape()) {
-                return [1344, 896];
+                return [1248, 832];
             }
             if ($orientation->isPortrait()) {
-                return [896, 1344];
+                return [832, 1248];
             }
         }
 
@@ -295,10 +311,14 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
     /**
      * Parses the API response into a list of candidates.
      *
+     * Artifacts that NVIDIA marks as content filtered contain a blank placeholder image and are skipped.
+     *
      * @since 1.0.0
+     * @since 1.0.1 Skips content-filtered artifacts instead of returning a blank image.
      *
      * @param Response $response The response from the API endpoint.
      * @return list<Candidate> The parsed candidates.
+     * @throws RuntimeException If every returned image was content filtered.
      */
     protected function parseResponseToCandidates(Response $response): array
     {
@@ -310,6 +330,7 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
         }
 
         $candidates = [];
+        $filtered = 0;
         foreach ($responseData['artifacts'] as $index => $artifact) {
             if (!is_array($artifact) || !isset($artifact['base64']) || !is_string($artifact['base64'])) {
                 throw ResponseException::fromInvalidData(
@@ -317,6 +338,11 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
                     "artifacts[{$index}]",
                     'The value must contain a base64 string.'
                 );
+            }
+
+            if (isset($artifact['finishReason']) && $artifact['finishReason'] === 'CONTENT_FILTERED') {
+                $filtered++;
+                continue;
             }
 
             $base64 = $artifact['base64'];
@@ -327,6 +353,12 @@ class NvidiaImageGenerationModel extends AbstractApiBasedModel implements ImageG
             );
         }
 
+        if (count($candidates) === 0 && $filtered > 0) {
+            throw new RuntimeException(
+                'The NVIDIA image generation API filtered the image. Try a different prompt, '
+                . 'or check that the model is available to your NVIDIA account.'
+            );
+        }
         if (count($candidates) === 0) {
             throw new RuntimeException('The NVIDIA image generation API returned no images.');
         }

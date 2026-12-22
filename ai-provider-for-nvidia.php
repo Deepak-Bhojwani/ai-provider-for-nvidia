@@ -3,10 +3,10 @@
 /**
  * Plugin Name: AI Provider for NVIDIA
  * Plugin URI: https://aiacfpro.online
- * Description: NVIDIA NIM provider for the WordPress AI Client (Llama, Nemotron, Mistral, Qwen, and more).
+ * Description: NVIDIA NIM provider for the WordPress AI Client (Nemotron, Laguna, FLUX).
  * Requires at least: 6.9
  * Requires PHP: 7.4
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Deepak Bhojwani
  * Author URI: https://deepakbhojwani.online
  * License: GPL-2.0-or-later

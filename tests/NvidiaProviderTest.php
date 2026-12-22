@@ -42,8 +42,8 @@ final class NvidiaProviderTest extends TestCase
     public function testImageCapabilityCreatesImageModel(): void
     {
         $meta = new ModelMetadata(
-            'black-forest-labs/flux.1-dev',
-            'black-forest-labs/flux.1-dev',
+            'black-forest-labs/flux-3-image-klein',
+            'black-forest-labs/flux-3-image-klein',
             [CapabilityEnum::imageGeneration()],
             []
         );

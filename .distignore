@@ -19,3 +19,4 @@ TESTING-GUIDE.md
 README.md
 .phpunit.result.cache
 .phpcs.cache
+*.zip
